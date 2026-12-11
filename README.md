@@ -35,8 +35,7 @@ different, so read this as a rough comparison, not a controlled test.
 | After: `neon-medium`, compaction at 300K + agy-kit | ~130K | ~18M | ~97% |
 
 The reasoning level changed at the same time (xhigh → medium), so not all of the drop comes
-from agy-kit. The context size per step is mostly set by the compaction limit, though. Check
-your own numbers with `tools/agyana.py`.
+from agy-kit. The context size per step is mostly set by the compaction limit, though.
 
 ## Install
 
@@ -66,10 +65,14 @@ cd ~/agy-kit
 
 ## Use
 
-**Interactive:** just run `agy` as usual. Your shell sets the compaction size, and the hook and
+### Interactive
+
+Run `agy` as usual. Your shell sets the compaction size, and the hook and
 MCP server are installed globally.
 
-**Scripts and headless runs:** use `agyk` instead of `agy`. Non-interactive scripts don't read
+### Scripts and headless runs
+
+Use `agyk` instead of `agy`. Non-interactive scripts don't read
 your shell startup files, so `agyk` sets the compaction size itself. It also overrides a
 percentage passed in by the caller. Its arguments are the same as agy's:
 
@@ -82,11 +85,13 @@ If you pass `--settings <file.json>`, that file replaces the global allow list f
 Headless agy then silently rejects `ask_code`. `agyk` fixes this by adding the rule to the file
 first.
 
-**One workspace only:** `./lane-setup.sh <workspace> <lane-settings.json>` installs the hook for
+### One workspace only
+
+`./lane-setup.sh <workspace> <lane-settings.json>` installs the hook for
 that workspace (`.agents/`, kept out of git) and allows `ask_code` in that settings file.
 `ask_code` still has to be registered once with `install.sh`.
 
-**Measure:**
+### Measuring
 
 ```bash
 python3 tools/agyana.py 2026-12-10T00:00:00            # UTC, reads ~/.gemini
@@ -116,14 +121,15 @@ Logs go to `logs/` inside the kit.
 
 ## Notes
 
-- **Picking the size:** 300K worked well for us. A smaller value compacts more often, and every
-  compaction drops what the agent had read. Raise it if your tasks keep losing their thread.
-- **Cost:** `ask_code` uses your Claude Code plan (Haiku). A lookup usually takes 10–30 seconds.
-- **No cache-warming pings:** agy-kit does not send keep-alive requests to keep the cache warm.
-  In our tests they saved little.
-- **Uninstall:** restore the `*.bak-agykit` files, delete
-  `~/.config/fish/conf.d/agy-kit.fish`, the `# agy-kit` line in `.bashrc`/`.zshrc`, and
-  `~/.local/bin/agyk`.
+300K worked well for us. A smaller value compacts more often, and every compaction drops what
+the agent had read, so raise it if your tasks keep losing their thread.
+
+`ask_code` runs on your Claude Code plan (Haiku). Our test lookup took about 15 seconds.
+
+agy-kit doesn't send keep-alive pings to hold the cache warm. By our estimate they would save little.
+
+To uninstall, restore the `*.bak-agykit` files, delete `~/.config/fish/conf.d/agy-kit.fish`,
+the `# agy-kit` line in `.bashrc`/`.zshrc`, and `~/.local/bin/agyk`.
 
 ## License
 
@@ -140,12 +146,12 @@ agy(Antigravity CLI)로 오래 걸리는 작업을 돌릴 때 할당량을 덜 �
 
 agy는 걸음마다 대화 전체를 다시 보내요. 저희가 돌려 보니 캐시 적중률은 이미 97% 안팎이었어요.
 그런데도 할당량은 캐시 여부와 상관없이 전체 입력량을 따라 줄어드는 것처럼 보였어요. 그래서 결국
-비용을 정하는 건 압축하기 전까지 대화가 얼마나 커지느냐예요. 기본 설정은 아주 큰 창의 몇 %에서
-압축해요. 그래서 긴 작업에서는 걸음마다 수십만 토큰을 들고 다녀요.
+비용을 정하는 건 압축하기 전까지 대화가 얼마나 커지느냐예요. 기본 설정은 컨텍스트 창 크기의 몇 %에서
+압축하는데, 그 창이 아주 커요. 그래서 긴 작업에서는 걸음마다 수십만 토큰을 들고 다녀요.
 
 | 구성 | 하는 일 |
 |---|---|
-| **압축 크기 고정** (`AGY_CLI_AUTO_COMPACT_OVERRIDE=300K`) | %가 아니라 약 30만 토큰에서 압축해요. 가장 크게 아껴 줘요. |
+| **압축 크기 고정** (`AGY_CLI_AUTO_COMPACT_OVERRIDE=300K`) | %가 아니라 약 30만 토큰에서 압축해요. 아끼는 양은 이게 제일 커요. |
 | **압축 뒤 상태 훅** | 압축 직후에 git 상태, 고친 파일, 최근 명령을 한 번 짧게 넣어 줘요. 저장소를 처음부터 다시 읽지 않고 이어 갈 수 있어요. |
 | **`ask_code` MCP** | "어디 있나, 누가 부르나" 같은 찾아보기를 싼 읽기 전용 도우미에게 맡겨요. 파일 전체 대신 몇 줄과 `파일:줄`만 받아요. |
 
@@ -182,21 +188,25 @@ cd ~/agy-kit && ./install.sh          # 다른 프로필 HOME도 쓰면: ./insta
 
 ### 쓰는 법
 
-- **대화형:** 평소처럼 `agy`를 쓰면 돼요.
-- **스크립트·헤드리스:** `agy` 대신 `agyk`를 쓰세요.
-  - 스크립트는 셸 설정 파일을 안 읽어요. 그래서 `agyk`가 압축 크기를 직접 정해요.
-  - 호출한 쪽이 %로 줘도 30만으로 덮어써요.
-  - `--settings` 파일에도 `ask_code` 허용을 넣어 줘요. 헤드리스 agy는 허용 목록에 없는 MCP를
-    말없이 거절하기 때문이에요.
-- **작업 폴더 하나만:** `./lane-setup.sh <작업폴더> <설정.json>`을 쓰세요. MCP 등록은 따로
-  `install.sh`로 한 번 해 둬야 해요.
-- **재 보기:** `python3 tools/agyana.py 2026-12-10T00:00:00`(UTC 기준).
+대화형으로 쓸 때는 평소처럼 `agy`를 쓰면 돼요.
+
+스크립트나 헤드리스로 돌릴 때는 `agy` 대신 `agyk`를 쓰세요.
+- 스크립트는 셸 설정 파일을 안 읽어요. 그래서 `agyk`가 압축 크기를 직접 정해요.
+- 호출한 쪽이 %로 줘도 30만으로 덮어써요.
+- `--settings` 파일에도 `ask_code` 허용을 넣어 줘요. 헤드리스 agy는 허용 목록에 없는 MCP를
+  말없이 거절하기 때문이에요.
+작업 폴더 하나에만 붙이려면 `./lane-setup.sh <작업폴더> <설정.json>`을 쓰세요. MCP 등록은 따로
+`install.sh`로 한 번 해 둬야 해요.
+
+효과는 `python3 tools/agyana.py 2026-12-10T00:00:00`(UTC 기준)로 재요.
 
 ### 참고
 
-- **크기 고르기:** 30만이 저희에게는 잘 맞았어요. 너무 작으면 압축이 잦아지고, 압축할 때마다 읽은
-  내용이 사라져요.
-- **비용:** `ask_code`는 내 Claude Code 요금제(Haiku)를 써요.
-- **캐시 유지 핑은 안 넣었어요:** 캐시를 살려 두려고 요청을 보내는 핑은 효과가 작았어요.
-- **지우기:** `*.bak-agykit` 파일을 되돌리세요. 그리고 fish `conf.d/agy-kit.fish`,
-  `.bashrc`/`.zshrc`의 `# agy-kit` 줄, `~/.local/bin/agyk`를 지우면 돼요.
+30만이 저희에게는 잘 맞았어요. 너무 작으면 압축이 잦아지고, 압축할 때마다 읽은 내용이 사라져요.
+
+`ask_code`는 내 Claude Code 요금제(Haiku)를 써요. 시험 삼아 물어봤을 때 15초쯤 걸렸어요.
+
+캐시를 살려 두는 핑은 넣지 않았어요. 따져 보니 아끼는 양이 작았어요.
+
+지우려면 `*.bak-agykit` 파일을 되돌리고, fish `conf.d/agy-kit.fish`,
+`.bashrc`/`.zshrc`의 `# agy-kit` 줄, `~/.local/bin/agyk`를 지우면 돼요.
