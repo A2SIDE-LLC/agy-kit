@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# agyk — run agy with agy-kit enforced.
+#   * auto-compaction at a fixed size (default 300K) even if the caller asks for a percentage
+#   * ask_code allowed in any --settings file passed on the command line
+# Use exactly like agy:  agyk -p "..." --model gemini-4-neon-medium --settings lane.json
+# Env: AGY_KIT_COMPACT (default 300K), AGY_BIN (default: agy found on PATH, not this script)
+KIT=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+export AGY_CLI_AUTO_COMPACT_OVERRIDE=${AGY_KIT_COMPACT:-300K}
+python3 "$KIT/tools/enforce.py" "$@" 2>/dev/null || true
+BIN=${AGY_BIN:-}
+if [ -z "$BIN" ]; then
+  self=$(readlink -f "$0")
+  while IFS= read -r c; do [ "$(readlink -f "$c")" != "$self" ] && { BIN=$c; break; }; done < <(type -ap agy)
+fi
+[ -n "$BIN" ] || { echo "agyk: agy not found (set AGY_BIN)" >&2; exit 127; }
+exec "$BIN" "$@"
